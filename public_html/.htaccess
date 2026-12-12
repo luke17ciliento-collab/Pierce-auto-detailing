@@ -1,0 +1,76 @@
+# Pierce Auto Detailing: Apache / LiteSpeed rules for Hostinger shared hosting (dist/ uploaded to public_html).
+# Mirrors _headers (kept for Netlify/Cloudflare portability). tools/build.mjs fills in the Content-Security-Policy.
+# Long-cache rules for /img, /fonts and /js live in small .htaccess files inside those folders.
+
+Options -Indexes
+DirectoryIndex index.html index.php
+ErrorDocument 404 /404.html
+
+# ---------------------------------------------------------------- Redirects (each in a single 301 hop)
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Old domain. Uncomment once Caleb confirms he owns piercedetailing.co and it is pointed at this hosting.
+  # RewriteCond %{HTTP_HOST} ^(www\.)?piercedetailing\.co$ [NC]
+  # RewriteRule ^ https://pierceautodetailing.com%{REQUEST_URI} [L,R=301]
+
+  # www → bare domain, and http → https (www + http goes straight to https://bare in one hop)
+  RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+  RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # The old site's URLs (/, /services/, /contact/) all exist in this build, so no page redirects are needed.
+
+  # Never serve: dotfiles (except .well-known for SSL validation), PHP includes, config examples, logs, backups
+  RewriteRule (^|/)\.(?!well-known/) - [F,L]
+  RewriteRule ^includes(/|$) - [F,L]
+  RewriteRule \.example\.php$ - [F,L]
+  RewriteRule \.(log|bak|old|orig|sql|ini|sh|bundle|zip|md)$ - [F,L]
+</IfModule>
+
+# Same protections where mod_rewrite is unavailable
+<FilesMatch "(^\.|\.example\.php$|\.(log|bak|old|orig|sql|ini|sh|bundle|zip|md)$)">
+  Require all denied
+</FilesMatch>
+
+# ---------------------------------------------------------------- Types
+<IfModule mod_mime.c>
+  AddType image/avif .avif
+  AddType image/webp .webp
+  AddType font/woff2 .woff2
+  AddType application/manifest+json .webmanifest
+  AddType text/plain .txt
+  AddCharset utf-8 .html .css .js .txt .xml .webmanifest
+</IfModule>
+
+# ---------------------------------------------------------------- Security headers
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  # HSTS starts at 5 minutes for launch, so an SSL problem can't lock visitors out for a year.
+  # RAISE TO max-age=31536000 after one week of clean HTTPS (cert renews, no mixed-content or redirect issues).
+  Header always set Strict-Transport-Security "max-age=300"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo=' https://*.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self'; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src https://maps.google.com https://www.google.com; manifest-src 'self'; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
+  Header unset X-Powered-By
+
+  # HTML, sitemap, robots, llms.txt and the manifest: always revalidate, so a deploy shows up right away.
+  <FilesMatch "\.(html|xml|txt|webmanifest)$">
+    Header set Cache-Control "public, max-age=0, must-revalidate"
+  </FilesMatch>
+  # Logo, favicons and app icons keep stable names, so a week rather than a year.
+  <FilesMatch "\.(png|svg|ico)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+</IfModule>
+
+# ---------------------------------------------------------------- Compression (LiteSpeed compresses on its own)
+<IfModule mod_brotli.c>
+  AddOutputFilterByType BROTLI_COMPRESS text/html text/css text/plain text/xml text/javascript application/javascript application/json application/xml application/manifest+json image/svg+xml
+</IfModule>
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml text/javascript application/javascript application/json application/xml application/manifest+json image/svg+xml
+</IfModule>
