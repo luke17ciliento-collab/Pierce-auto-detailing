@@ -3,6 +3,7 @@
 # Long-cache rules for /img, /fonts and /js live in small .htaccess files inside those folders.
 
 Options -Indexes
+AddDefaultCharset UTF-8
 DirectoryIndex index.html index.php
 ErrorDocument 404 /404.html
 
@@ -51,9 +52,8 @@ ErrorDocument 404 /404.html
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
   Header always set X-Frame-Options "SAMEORIGIN"
-  # HSTS starts at 5 minutes for launch, so an SSL problem can't lock visitors out for a year.
-  # RAISE TO max-age=31536000 after one week of clean HTTPS (cert renews, no mixed-content or redirect issues).
-  Header always set Strict-Transport-Security "max-age=300"
+  # HSTS: one year. Raised on 2026-12-12 after seven weeks of clean HTTPS since launch on 2026-10-22.
+  Header always set Strict-Transport-Security "max-age=31536000"
   Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo=' https://*.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self'; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src https://maps.google.com https://www.google.com; manifest-src 'self'; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
   Header unset X-Powered-By
 
